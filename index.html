@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#080c14">
+<title>AI 学习追踪器 — 63天LLM应用开发</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-deep: #080c14;
+  --bg-card: #0e1420;
+  --bg-surface: #141c2b;
+  --bg-hover: #1a2538;
+  --border: #1e2d42;
+  --border-light: #2a3f5c;
+  --text-primary: #e8edf5;
+  --text-secondary: #8899b0;
+  --text-muted: #4a5e78;
+  --accent-blue: #4d8bff;
+  --accent-purple: #9b72ff;
+  --accent-green: #2dd4a0;
+  --accent-cyan: #22d3ee;
+  --accent-amber: #f5a623;
+  --accent-rose: #f472b6;
+  --gradient-main: linear-gradient(135deg, #4d8bff 0%, #9b72ff 100%);
+  --gradient-green: linear-gradient(135deg, #2dd4a0 0%, #16a34a 100%);
+  --radius: 10px;
+  --radius-lg: 14px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: 'Noto Sans SC', 'Outfit', sans-serif;
+  line-height: 1.5;
+  min-height: 100vh;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Subtle background texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 20% 0%, rgba(77,139,255,0.04) 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 100%, rgba(155,114,255,0.03) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#app { position: relative; z-index: 1; }
+
+/* ─── Header ─── */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(8,12,20,0.85);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 16px 0;
+}
+.header-inner { max-width: 680px; margin: 0 auto; }
+.header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+.header-title {
+  font-family: 'Outfit', 'Noto Sans SC', sans-serif;
+  font-size: 22px; font-weight: 800;
+  background: var(--gradient-main);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; letter-spacing: -0.03em;
+}
+.header-subtitle { font-size: 11px; color: var(--text-muted); letter-spacing: 0.08em; margin-top: 3px; font-family: 'JetBrains Mono', monospace; }
+.header-pct { text-align: right; }
+.header-pct-num { font-size: 32px; font-weight: 800; color: var(--accent-blue); line-height: 1; font-family: 'Outfit', sans-serif; }
+.header-pct-label { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+/* Progress bar */
+.progress-track { height: 5px; background: var(--bg-surface); border-radius: 3px; overflow: hidden; margin-bottom: 14px; }
+.progress-fill {
+  height: 100%; border-radius: 3px;
+  background: var(--gradient-main);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Stats row */
+.stats-row { display: flex; gap: 6px; margin-bottom: 14px; }
+.stat-pill {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 20px;
+  background: var(--bg-surface); font-size: 12px;
+}
+.stat-pill .icon { font-size: 13px; }
+.stat-pill .val { font-weight: 700; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+.stat-pill .lbl { color: var(--text-muted); font-size: 11px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 2px; }
+.tab-btn {
+  flex: 1; padding: 10px 0; border: none; border-radius: 8px 8px 0 0;
+  background: transparent; color: var(--text-muted);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  font-family: 'Noto Sans SC', sans-serif;
+  transition: all 0.2s; position: relative;
+}
+.tab-btn.active { color: var(--text-primary); background: var(--bg-card); }
+.tab-btn.active::after {
+  content: ''; position: absolute; bottom: 0; left: 20%; right: 20%;
+  height: 2px; background: var(--gradient-main); border-radius: 1px;
+}
+
+/* ─── Content ─── */
+.content { max-width: 680px; margin: 0 auto; padding: 12px 16px 80px; }
+
+/* ─── Week Cards ─── */
+.week-card {
+  margin-bottom: 6px; border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  overflow: hidden; transition: border-color 0.2s;
+}
+.week-card.expanded { border-color: var(--border-light); }
+
+.week-header {
+  width: 100%; border: none; background: transparent; color: var(--text-primary);
+  padding: 12px 14px; cursor: pointer; text-align: left;
+  display: flex; align-items: center; gap: 10px; font-family: inherit;
+}
+.week-badge {
+  width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; font-family: 'JetBrains Mono', monospace;
+  background: var(--bg-surface); color: var(--text-muted);
+}
+.week-badge.done { background: var(--gradient-green); color: #fff; }
+.week-info { flex: 1; min-width: 0; }
+.week-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.week-mini-progress {
+  width: 44px; height: 4px; background: var(--bg-surface);
+  border-radius: 2px; overflow: hidden; flex-shrink: 0;
+}
+.week-mini-fill { height: 100%; border-radius: 2px; background: var(--accent-blue); transition: width 0.3s; }
+.week-mini-fill.done { background: var(--accent-green); }
+.week-arrow {
+  color: var(--text-muted); font-size: 16px; flex-shrink: 0;
+  transition: transform 0.25s; display: inline-block;
+}
+.week-card.expanded .week-arrow { transform: rotate(90deg); }
+
+/* ─── Day Items ─── */
+.days-list { padding: 0 6px 6px; }
+.day-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 9px 8px; border-radius: 8px; cursor: pointer;
+  transition: background 0.15s;
+}
+.day-item:hover { background: var(--bg-hover); }
+.day-item.selected { background: var(--bg-surface); }
+
+.day-check {
+  width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0;
+  border: 2px solid var(--border-light); background: transparent;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  margin-top: 1px; transition: all 0.15s; padding: 0; color: #fff; font-size: 11px;
+}
+.day-check.done { border-color: var(--accent-green); background: var(--accent-green); }
+.day-check:hover:not(.done) { border-color: var(--accent-blue); }
+
+.day-info { flex: 1; min-width: 0; }
+.day-title { font-size: 13px; font-weight: 600; }
+.day-title.done { color: var(--text-muted); text-decoration: line-through; }
+.day-num { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted); margin-right: 5px; }
+.day-tags { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+.tag {
+  font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 500;
+}
+.tag-theory { background: rgba(155,114,255,0.15); color: var(--accent-purple); }
+.tag-practice { background: rgba(77,139,255,0.15); color: var(--accent-blue); }
+.tag-resource { background: rgba(34,211,238,0.15); color: var(--accent-cyan); }
+.tag-note { background: rgba(45,212,160,0.15); color: var(--accent-green); }
+
+.day-date { font-size: 10px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; flex-shrink: 0; }
+
+/* ─── Day Detail Panel ─── */
+.day-detail {
+  margin: 0 8px 6px 38px; padding: 14px;
+  border-radius: var(--radius); background: var(--bg-deep);
+  border: 1px solid var(--border);
+  animation: slideDown 0.2s ease;
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.detail-section { margin-bottom: 14px; }
+.detail-section:last-child { margin-bottom: 0; }
+.detail-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.1em; margin-bottom: 5px;
+}
+.detail-label.theory { color: var(--accent-purple); }
+.detail-label.practice { color: var(--accent-blue); }
+.detail-label.resources { color: var(--accent-cyan); }
+.detail-label.notes { color: var(--accent-green); }
+.detail-text { font-size: 13px; color: #b8c8dc; line-height: 1.6; }
+
+.resource-link {
+  display: block; font-size: 12px; color: var(--accent-blue);
+  text-decoration: none; padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  transition: color 0.15s;
+}
+.resource-link:last-child { border-bottom: none; }
+.resource-link:hover { color: var(--accent-cyan); }
+.resource-link .arrow { color: var(--text-muted); margin-left: 4px; }
+
+.note-area {
+  width: 100%; min-height: 60px; padding: 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg-card);
+  color: var(--text-primary); font-size: 13px; font-family: inherit;
+  resize: vertical; line-height: 1.5;
+}
+.note-area:focus { outline: none; border-color: var(--accent-green); }
+.note-save-btn {
+  margin-top: 6px; padding: 6px 16px; border-radius: 6px; border: none;
+  background: var(--accent-blue); color: #fff; font-size: 12px;
+  font-weight: 600; cursor: pointer; font-family: inherit;
+  transition: opacity 0.15s;
+}
+.note-save-btn:hover { opacity: 0.85; }
+
+/* ─── Resources Tab ─── */
+.res-section { margin-bottom: 22px; }
+.res-section-title { font-size: 14px; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px; }
+.res-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 9px 12px; border-radius: 8px; text-decoration: none;
+  transition: background 0.15s; margin-bottom: 1px;
+}
+.res-item:nth-child(even) { background: var(--bg-card); }
+.res-item:hover { background: var(--bg-hover); }
+.res-item-name { font-size: 13px; color: var(--accent-blue); }
+.res-item-week { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; flex-shrink: 0; margin-left: 8px; }
+
+/* ─── Stats Tab ─── */
+.stats-card {
+  background: var(--bg-card); border-radius: var(--radius-lg);
+  padding: 16px; margin-bottom: 12px;
+  border: 1px solid var(--border);
+}
+.stats-card-title { font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 14px; }
+
+.week-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.week-bar-label { font-size: 12px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; width: 28px; flex-shrink: 0; }
+.week-bar-track {
+  flex: 1; height: 22px; background: var(--bg-surface);
+  border-radius: 6px; overflow: hidden; position: relative;
+}
+.week-bar-fill {
+  height: 100%; border-radius: 6px;
+  background: var(--gradient-main); transition: width 0.4s;
+}
+.week-bar-fill.done { background: var(--gradient-green); }
+.week-bar-count {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', monospace;
+}
+
+/* Heatmap */
+.heatmap { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+.heatmap-cell {
+  aspect-ratio: 1; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-family: 'JetBrains Mono', monospace;
+  transition: transform 0.1s;
+}
+.heatmap-cell:hover { transform: scale(1.15); }
+.heatmap-cell.empty { background: var(--bg-surface); color: var(--text-muted); opacity: 0.5; }
+.heatmap-cell.filled { background: var(--accent-green); color: #fff; font-weight: 700; }
+
+.heatmap-legend { display: flex; gap: 12px; justify-content: center; margin-top: 10px; }
+.heatmap-legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-muted); }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+/* Milestones */
+.milestone {
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid var(--border);
+}
+.milestone:last-child { border-bottom: none; }
+.milestone.pending { opacity: 0.45; }
+.milestone-icon {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', monospace;
+  background: var(--bg-surface); color: var(--text-muted);
+}
+.milestone-icon.done { background: var(--accent-green); color: #fff; }
+.milestone-title { font-size: 13px; font-weight: 600; }
+.milestone-desc { font-size: 11px; color: var(--text-muted); }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  padding: 8px 18px; border-radius: 20px; font-size: 12px;
+  background: var(--bg-surface); color: var(--text-secondary);
+  border: 1px solid var(--border-light);
+  opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  font-family: 'JetBrains Mono', monospace;
+  z-index: 200;
+}
+.toast.show { opacity: 1; }
+
+/* PWA install hint */
+.install-hint {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  padding: 12px 16px; text-align: center;
+  background: var(--bg-surface); border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--text-secondary); z-index: 150;
+  display: none;
+}
+.install-hint a { color: var(--accent-blue); text-decoration: none; }
+
+@media (max-width: 480px) {
+  .header-title { font-size: 19px; }
+  .header-pct-num { font-size: 28px; }
+  .stat-pill { padding: 4px 8px; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const WEEKS = [
+  {
+    week: 1, title: "LLM基础认知 + API上手", project: "智能翻译助手",
+    days: [
+      { day: 1, title: "神经网络是什么", theory: "3B1B Neural Networks Ch1: 什么是神经网络", practice: "搭建Python环境，安装anthropic SDK，写第一个API调用",
+        resources: [
+          { name: "3B1B Neural Networks 播放列表", url: "https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi" },
+          { name: "Anthropic API Key 申请", url: "https://console.anthropic.com" },
+          { name: "Anthropic API 文档", url: "https://docs.anthropic.com" }
+        ]},
+      { day: 2, title: "模型怎么学习", theory: "3B1B Ch2: 梯度下降——损失函数衡量错了多少，梯度下降调整参数", practice: "深入API参数(model/max_tokens/temperature)，不同temperature对比实验",
+        resources: [
+          { name: "3B1B: Gradient Descent", url: "https://www.youtube.com/watch?v=IHZwWFHWa-w" }
+        ]},
+      { day: 3, title: "LLM是什么 + System Prompt", theory: "3B1B: But what is a GPT? (前15min) — token/上下文窗口/自回归生成", practice: "System prompt设计，多轮对话实现，5个不同角色prompt练习",
+        resources: [
+          { name: "3B1B: But what is a GPT?", url: "https://www.youtube.com/watch?v=wjZofJX0v4M" }
+        ]},
+      { day: 4, title: "Streaming + 模型对比", theory: "3B1B GPT视频后半 (softmax/概率分布/采样)", practice: "实现streaming打字机效果，Sonnet vs Haiku vs GPT-4o对比",
+        resources: [
+          { name: "OpenAI API 文档", url: "https://platform.openai.com/docs" }
+        ]},
+      { day: 5, title: "翻译助手项目开始", theory: "3B1B: LLMs explained briefly (9min总览)", practice: "核心翻译函数 + JSON输出解析 + 术语表功能(本地JSON存储)",
+        resources: [
+          { name: "3B1B: LLMs explained briefly", url: "https://www.youtube.com/watch?v=LPZh9BOjkQs" }
+        ]},
+      { day: 6, title: "翻译助手UI", theory: null, practice: "Streamlit UI搭建，语言自动检测，翻译风格选择，多轮追问",
+        resources: [
+          { name: "Streamlit 文档", url: "https://docs.streamlit.io" },
+          { name: "Streamlit Chat App 教程", url: "https://docs.streamlit.io/develop/tutorials/llms/build-conversational-apps" }
+        ]},
+      { day: 7, title: "复盘 + 收尾", theory: null, practice: "翻译助手打磨，git提交，写本周学习总结(500-1000字)",
+        resources: []}
+    ]
+  },
+  {
+    week: 2, title: "Transformer + Prompt Engineering", project: "结构化数据提取器",
+    days: [
+      { day: 8, title: "Transformer直觉", theory: "3B1B: Attention in Transformers (前13min) — Self-Attention直觉", practice: "Zero-shot vs Few-shot对比练习(情感分类/实体识别)",
+        resources: [
+          { name: "3B1B: Attention in Transformers", url: "https://www.youtube.com/watch?v=eMlx5fFNoYc" },
+          { name: "3B1B 文字版", url: "https://www.3blue1brown.com/lessons/attention" }
+        ]},
+      { day: 9, title: "Attention深入 + CoT", theory: "3B1B Attention后半 (多头注意力/Key/Query/Value)", practice: "Chain-of-Thought练习，有CoT vs 无CoT准确率对比",
+        resources: [
+          { name: "Anthropic Prompt Engineering 指南", url: "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview" }
+        ]},
+      { day: 10, title: "结构化输出", theory: "Karpathy: Intro to LLMs (前20min) — 大画面理解", practice: "JSON mode输出，XML标签控制，Pydantic验证",
+        resources: [
+          { name: "Karpathy: Intro to LLMs", url: "https://www.youtube.com/watch?v=zjkBMFhNj_g" }
+        ]},
+      { day: 11, title: "数据提取器项目开始", theory: "3B1B: How LLMs store facts (MLP的角色)", practice: "提取器架构设计，动态prompt生成，Few-shot自动构建",
+        resources: [
+          { name: "3B1B: How LLMs store facts", url: "https://www.3blue1brown.com/lessons/mlp" }
+        ]},
+      { day: 12, title: "提取器进阶", theory: null, practice: "批量处理，复杂schema(嵌套/数组/枚举)，错误重试(最多3次)",
+        resources: []},
+      { day: 13, title: "提取器UI + 打磨", theory: null, practice: "Streamlit UI，文件上传，schema定义界面，真实数据测试",
+        resources: []},
+      { day: 14, title: "复盘", theory: null, practice: "git提交，总结Transformer/Attention + Prompt Engineering方法论",
+        resources: []}
+    ]
+  },
+  {
+    week: 3, title: "Embedding与向量检索", project: "个人知识库搜索引擎",
+    days: [
+      { day: 15, title: "Embedding是什么", theory: "Word2Vec直觉 + Cosine Similarity — 语义关系编码为向量运算", practice: "用OpenAI Embedding API生成向量，计算文本相似度",
+        resources: [
+          { name: "OpenAI Embedding 指南", url: "https://platform.openai.com/docs/guides/embeddings" }
+        ]},
+      { day: 16, title: "向量可视化 + Chunking", theory: "Chunking策略：固定长度/递归分割/重叠(overlap)", practice: "t-SNE降维可视化，LangChain文本分割器实践",
+        resources: [
+          { name: "LangChain 文档", url: "https://docs.langchain.com" }
+        ]},
+      { day: 17, title: "ChromaDB向量数据库", theory: "向量数据库原理(HNSW/ANN近似最近邻)", practice: "ChromaDB基本操作 + metadata过滤 + 导入自己的文档",
+        resources: [
+          { name: "ChromaDB 文档", url: "https://docs.trychroma.com" }
+        ]},
+      { day: 18, title: "完整检索pipeline", theory: null, practice: "文档加载→分块→向量化→存储→检索 完整流程，检索质量调参",
+        resources: []},
+      { day: 19, title: "知识库项目开始", theory: null, practice: "项目架构(indexer/searcher)，文档索引模块，搜索模块实现",
+        resources: []},
+      { day: 20, title: "知识库UI + 完善", theory: null, practice: "Streamlit UI，搜索结果+评分展示，文档管理，真实文档测试",
+        resources: []},
+      { day: 21, title: "复盘", theory: null, practice: "git提交，总结Embedding原理 + 向量检索流程 + Chunking策略选择",
+        resources: []}
+    ]
+  },
+  {
+    week: 4, title: "LLM训练全景 + RAG系统", project: "论文/文档问答系统",
+    days: [
+      { day: 22, title: "预训练", theory: "Karpathy: Let's build GPT (前40min, 1.5x) — bigram→Transformer演进", practice: "LangChain搭建基础RAG pipeline",
+        resources: [
+          { name: "Karpathy: Let's build GPT", url: "https://www.youtube.com/watch?v=kCc8FmEb1nY" }
+        ]},
+      { day: 23, title: "微调 + 对齐", theory: "SFT/LoRA/RLHF/Constitutional AI + Tokenization(BPE)", practice: "RAG继续：真实PDF + 问答链实现",
+        resources: [
+          { name: "Karpathy: Zero to Hero 系列", url: "https://karpathy.ai/zero-to-hero.html" }
+        ]},
+      { day: 24, title: "RAG质量优化", theory: null, practice: "混合检索(BM25+向量)，Reranking，引用来源，减少幻觉",
+        resources: [
+          { name: "Anthropic Contextual RAG", url: "https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide" }
+        ]},
+      { day: 25, title: "文档问答项目", theory: null, practice: "多PDF上传，多轮对话问答，来源引用标注",
+        resources: []},
+      { day: 26, title: "问答系统完善", theory: null, practice: "多文档支持，引用高亮，评估(precision/recall/F1)",
+        resources: []},
+      { day: 27, title: "UI打磨 + 对比实验", theory: null, practice: "Streamlit UI完善，纯向量 vs 混合检索 vs reranking A/B评估",
+        resources: []},
+      { day: 28, title: "理论收官复盘", theory: null, practice: "写\"我理解的LLM\"(1000-2000字)，理论4周完整总结",
+        resources: []}
+    ]
+  },
+  {
+    week: 5, title: "模型训练与微调实操", project: "用LoRA微调一个小模型",
+    days: [
+      { day: 29, title: "训练全景 + 环境搭建", theory: "训练5阶段：Data→Pre-train→SFT→RL→Eval 逐个深入", practice: "Google Colab GPU环境，安装transformers/peft/trl",
+        resources: [
+          { name: "Google Colab (免费GPU)", url: "https://colab.research.google.com" },
+          { name: "Hugging Face 注册", url: "https://huggingface.co/join" },
+          { name: "Transformers 文档", url: "https://huggingface.co/docs/transformers" },
+          { name: "PEFT (LoRA) 文档", url: "https://huggingface.co/docs/peft" },
+          { name: "TRL 文档", url: "https://huggingface.co/docs/trl" }
+        ]},
+      { day: 30, title: "加载模型 + Pre-training", theory: "Pre-training代码逻辑(下一个token预测伪代码)", practice: "加载Qwen2.5-0.5B，base vs instruct对比，Tokenizer深入",
+        resources: [
+          { name: "Qwen2.5-0.5B 模型", url: "https://huggingface.co/Qwen/Qwen2.5-0.5B" }
+        ]},
+      { day: 31, title: "数据准备", theory: "SFT数据格式(instruction/input/output)，数据质量>数量", practice: "加载公开数据集，数据探索，格式化chat模板，创建自定义数据",
+        resources: [
+          { name: "Datasets 文档", url: "https://huggingface.co/docs/datasets" }
+        ]},
+      { day: 32, title: "SFT微调实操 \u2B50", theory: "LoRA原理(低秩分解/参数高效/只训0.3%参数)", practice: "配置LoRA(r=16)，设置SFTTrainer，开始训练，观察loss下降",
+        resources: []},
+      { day: 33, title: "评估 + DPO体验", theory: "DPO直觉(好回答vs差回答配对，RLHF简化版)", practice: "对比微调前后效果(5个prompt测试)，DPO代码结构理解",
+        resources: []},
+      { day: 34, title: "数据工程 + 进阶", theory: null, practice: "创建领域数据集(50-100条)，用自定义数据再训，超参数实验",
+        resources: []},
+      { day: 35, title: "部署体验 + 复盘", theory: null, practice: "上传模型到HF Hub，了解vLLM/Ollama，写训练pipeline总结",
+        resources: [
+          { name: "Ollama", url: "https://ollama.com" },
+          { name: "vLLM", url: "https://docs.vllm.ai" }
+        ]}
+    ]
+  },
+  {
+    week: 6, title: "Function Calling与工具集成", project: "多工具AI助手",
+    days: [
+      { day: 36, title: "Function Calling基础", theory: "Anthropic Tool Use文档 — 工具定义/消息流/执行循环", practice: "第一个tool(天气查询)，理解tool_use/tool_result",
+        resources: [
+          { name: "Anthropic Tool Use 文档", url: "https://docs.anthropic.com/en/docs/build-with-claude/tool-use/overview" }
+        ]},
+      { day: 37, title: "多工具 + 循环调用", theory: null, practice: "定义多工具(计算器/天气/时间)，多轮调用循环，复杂指令测试",
+        resources: []},
+      { day: 38, title: "真实API集成", theory: null, practice: "接入真实API(天气/搜索)，文件操作工具，权限安全",
+        resources: []},
+      { day: 39, title: "MCP入门", theory: "MCP架构(Client/Server/Transport) — Anthropic标准化工具协议", practice: "搭建简单MCP Server，对比function calling vs MCP",
+        resources: [
+          { name: "MCP 文档", url: "https://modelcontextprotocol.io" }
+        ]},
+      { day: 40, title: "多工具助手项目", theory: null, practice: "5工具集成，LLM自动选工具，多步任务链",
+        resources: []},
+      { day: 41, title: "助手UI + 打磨", theory: null, practice: "Streamlit聊天UI，工具调用过程可视化，错误处理",
+        resources: []},
+      { day: 42, title: "复盘", theory: null, practice: "git提交，总结Function Calling + MCP",
+        resources: []}
+    ]
+  },
+  {
+    week: 7, title: "Agent架构与多步推理", project: "自主研究Agent",
+    days: [
+      { day: 43, title: "Agent概念", theory: "Anthropic: Building Effective Agents (必读)", practice: "实现最简ReAct循环(Observe\u2192Think\u2192Act)",
+        resources: [
+          { name: "Building Effective Agents", url: "https://www.anthropic.com/research/building-effective-agents" }
+        ]},
+      { day: 44, title: "Agent Patterns代码", theory: null, practice: "Anthropic Agent Patterns：Prompt Chaining/Routing/Parallelization",
+        resources: [
+          { name: "Agent Patterns 代码", url: "https://github.com/anthropics/anthropic-cookbook/tree/main/patterns/agents" }
+        ]},
+      { day: 45, title: "LangGraph入门", theory: "LangGraph快速入门 — StateGraph/节点/边/条件分支", practice: "安装LangGraph，搭建第一个Agent",
+        resources: [
+          { name: "LangGraph 文档", url: "https://docs.langchain.com/oss/python/langgraph/overview" },
+          { name: "LangGraph GitHub", url: "https://github.com/langchain-ai/langgraph" },
+          { name: "LangChain Academy (免费)", url: "https://academy.langchain.com" }
+        ]},
+      { day: 46, title: "Agent高级功能", theory: null, practice: "Human-in-the-loop，向量记忆系统，反思重试机制",
+        resources: []},
+      { day: 47, title: "研究Agent项目", theory: null, practice: "输入主题\u2192分解子问题\u2192搜索\u2192阅读\u2192交叉验证\u2192报告",
+        resources: []},
+      { day: 48, title: "研究Agent完善", theory: null, practice: "报告格式(Markdown+引用)，用户checkpoint，Streamlit UI",
+        resources: []},
+      { day: 49, title: "复盘", theory: null, practice: "git提交，总结Agent设计核心模式",
+        resources: []}
+    ]
+  },
+  {
+    week: 8, title: "多Agent协作与工作流", project: "内容创作Pipeline",
+    days: [
+      { day: 50, title: "多Agent概念", theory: "多Agent架构：Supervisor/Pipeline/协作式", practice: "LangGraph搭建Supervisor + Worker架构",
+        resources: []},
+      { day: 51, title: "多Agent通信", theory: null, practice: "Agent间状态传递，并行执行，结果汇总与冲突解决",
+        resources: []},
+      { day: 52, title: "创作pipeline设计", theory: null, practice: "4 Agent设计(Research\u2192Writer\u2192Editor\u2192Publisher)，数据流",
+        resources: []},
+      { day: 53, title: "Pipeline开发", theory: null, practice: "完整pipeline实现，每个Agent的prompt精调，错误恢复",
+        resources: []},
+      { day: 54, title: "Pipeline高级功能", theory: null, practice: "用户可介入任意节点，条件分支，多输出格式",
+        resources: []},
+      { day: 55, title: "UI + 测试", theory: null, practice: "Streamlit UI，实时展示Agent过程，真实主题(博客/分析)测试",
+        resources: []},
+      { day: 56, title: "复盘", theory: null, practice: "git提交，总结多Agent设计经验",
+        resources: []}
+    ]
+  },
+  {
+    week: 9, title: "生产化与综合实战", project: "完整AI产品原型",
+    days: [
+      { day: 57, title: "生产化概念", theory: "成本控制/延迟优化/安全/可观测性", practice: "安装Langfuse追踪，实现响应缓存",
+        resources: [
+          { name: "Langfuse (开源追踪)", url: "https://langfuse.com" }
+        ]},
+      { day: 58, title: "安全与成本", theory: null, practice: "Prompt injection防护，token消耗监控，模型分级(Haiku/Sonnet)",
+        resources: []},
+      { day: 59, title: "综合项目搭建", theory: null, practice: "选最满意的方向，整合前8周所有技术，搭建框架",
+        resources: []},
+      { day: 60, title: "综合项目开发", theory: null, practice: "核心功能开发 + UI搭建",
+        resources: []},
+      { day: 61, title: "综合项目继续", theory: null, practice: "功能完善，加入追踪/缓存/安全，错误处理",
+        resources: []},
+      { day: 62, title: "最终打磨", theory: null, practice: "测试修bug，写README+技术文档，尝试部署，录demo视频",
+        resources: []},
+      { day: 63, title: "总复盘 \uD83C\uDF89", theory: null, practice: "9周总复盘，整理知识体系，写\"我的AI学习之路\"博客，规划下一阶段",
+        resources: []}
+    ]
+  }
+];
+
+const RESOURCE_SECTIONS = [
+  { cat: "\uD83C\uDFAC 视频课程", items: [
+    { name: "3B1B: Neural Networks 系列", url: "https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi", week: "W1" },
+    { name: "3B1B: But what is a GPT?", url: "https://www.youtube.com/watch?v=wjZofJX0v4M", week: "W1" },
+    { name: "3B1B: Attention in Transformers", url: "https://www.youtube.com/watch?v=eMlx5fFNoYc", week: "W2" },
+    { name: "3B1B: How LLMs store facts", url: "https://www.3blue1brown.com/lessons/mlp", week: "W2" },
+    { name: "3B1B: LLMs explained briefly", url: "https://www.youtube.com/watch?v=LPZh9BOjkQs", week: "W1" },
+    { name: "Karpathy: Intro to LLMs", url: "https://www.youtube.com/watch?v=zjkBMFhNj_g", week: "W2" },
+    { name: "Karpathy: Let's build GPT", url: "https://www.youtube.com/watch?v=kCc8FmEb1nY", week: "W4" },
+    { name: "Karpathy: Zero to Hero 系列", url: "https://karpathy.ai/zero-to-hero.html", week: "参考" }
+  ]},
+  { cat: "\uD83D\uDCD6 官方文档", items: [
+    { name: "Anthropic API 文档", url: "https://docs.anthropic.com", week: "W1+" },
+    { name: "Anthropic Cookbook", url: "https://github.com/anthropics/claude-cookbooks", week: "W1+" },
+    { name: "Anthropic Prompt Engineering", url: "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview", week: "W2" },
+    { name: "LangChain 文档", url: "https://docs.langchain.com", week: "W3-4" },
+    { name: "LangGraph 文档", url: "https://docs.langchain.com/oss/python/langgraph/overview", week: "W7" },
+    { name: "ChromaDB 文档", url: "https://docs.trychroma.com", week: "W3" },
+    { name: "HF Transformers", url: "https://huggingface.co/docs/transformers", week: "W5" },
+    { name: "PEFT (LoRA) 文档", url: "https://huggingface.co/docs/peft", week: "W5" },
+    { name: "Streamlit 文档", url: "https://docs.streamlit.io", week: "全程" }
+  ]},
+  { cat: "\uD83D\uDD2C 深度参考", items: [
+    { name: "Building Effective Agents", url: "https://www.anthropic.com/research/building-effective-agents", week: "W7" },
+    { name: "Agent Patterns 代码", url: "https://github.com/anthropics/anthropic-cookbook/tree/main/patterns/agents", week: "W7" },
+    { name: "Contextual RAG", url: "https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide", week: "W4" },
+    { name: "LangChain Academy", url: "https://academy.langchain.com", week: "W7" }
+  ]},
+  { cat: "\uD83C\uDF10 日常跟踪", items: [
+    { name: "Simon Willison 博客", url: "https://simonwillison.net", week: "每天" },
+    { name: "Latent Space 播客", url: "https://www.latent.space/podcast", week: "每周" },
+    { name: "The Batch (Andrew Ng)", url: "https://www.deeplearning.ai/the-batch/", week: "每周" }
+  ]},
+  { cat: "\uD83D\uDD27 工具", items: [
+    { name: "Google Colab", url: "https://colab.research.google.com", week: "W5" },
+    { name: "Hugging Face", url: "https://huggingface.co", week: "W5" },
+    { name: "Langfuse", url: "https://langfuse.com", week: "W9" },
+    { name: "Ollama", url: "https://ollama.com", week: "W5" },
+    { name: "MCP 文档", url: "https://modelcontextprotocol.io", week: "W6" }
+  ]}
+];
+
+const MILESTONES = [
+  { day: 7, label: "第一个AI项目完成", desc: "智能翻译助手" },
+  { day: 14, label: "Prompt Engineering掌握", desc: "结构化数据提取器" },
+  { day: 21, label: "向量检索系统搭建", desc: "个人知识库" },
+  { day: 28, label: "理论收官 + RAG系统", desc: "文档问答系统" },
+  { day: 35, label: "模型训练跑通", desc: "LoRA微调实操" },
+  { day: 42, label: "工具集成掌握", desc: "多工具AI助手" },
+  { day: 49, label: "Agent架构搭建", desc: "自主研究Agent" },
+  { day: 56, label: "多Agent系统设计", desc: "内容创作Pipeline" },
+  { day: 63, label: "\uD83C\uDF89 毕业！", desc: "完整AI产品原型" }
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+const STORE_KEY = "ai-study-tracker-63";
+let state = {
+  completed: {},  // { dayNum: "2026-05-24" }
+  notes: {},      // { dayNum: "note text" }
+  expandedWeek: 0,
+  selectedDay: null,
+  activeTab: "plan"
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      state.completed = saved.completed || {};
+      state.notes = saved.notes || {};
+    }
+  } catch(e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ completed: state.completed, notes: state.notes }));
+    showToast("\u2713 \u5DF2\u4FDD\u5B58");
+  } catch(e) {}
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 1200);
+}
+
+// ═══════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════
+function render() {
+  const completedCount = Object.keys(state.completed).length;
+  const pct = Math.round((completedCount / 63) * 100);
+
+  // Streak
+  let streak = 0;
+  const today = new Date();
+  for (let i = 0; i < 63; i++) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    const ds = d.toISOString().split("T")[0];
+    if (Object.values(state.completed).includes(ds)) streak++;
+    else break;
+  }
+
+  const theoryTotal = WEEKS.flatMap(w => w.days).filter(d => d.theory).length;
+  const theoryDone = WEEKS.flatMap(w => w.days).filter(d => d.theory && state.completed[d.day]).length;
+  const projectsDone = Math.min(9, WEEKS.filter((_,i) => {
+    const w = WEEKS[i];
+    return w.days.every(d => state.completed[d.day]);
+  }).length);
+
+  let html = `
+    <div class="header">
+      <div class="header-inner">
+        <div class="header-top">
+          <div>
+            <div class="header-title">AI \u5B66\u4E60\u8FFD\u8E2A\u5668</div>
+            <div class="header-subtitle">9\u5468 \u00B7 63\u5929 \u00B7 LLM\u5E94\u7528\u5F00\u53D1</div>
+          </div>
+          <div class="header-pct">
+            <div class="header-pct-num">${pct}%</div>
+            <div class="header-pct-label">${completedCount}/63 \u5929</div>
+          </div>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div class="stats-row">
+          <div class="stat-pill"><span class="icon">\uD83D\uDD25</span><span class="val">${streak}</span><span class="lbl">\u5929\u8FDE\u7EED</span></div>
+          <div class="stat-pill"><span class="icon">\uD83D\uDCD6</span><span class="val">${theoryDone}/${theoryTotal}</span><span class="lbl">\u7406\u8BBA</span></div>
+          <div class="stat-pill"><span class="icon">\uD83D\uDEE0</span><span class="val">${projectsDone}</span><span class="lbl">\u9879\u76EE</span></div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn ${state.activeTab==='plan'?'active':''}" onclick="switchTab('plan')">\uD83D\uDCC5 \u6BCF\u65E5\u8BA1\u5212</button>
+          <button class="tab-btn ${state.activeTab==='resources'?'active':''}" onclick="switchTab('resources')">\uD83D\uDCDA \u8D44\u6E90\u5E93</button>
+          <button class="tab-btn ${state.activeTab==='stats'?'active':''}" onclick="switchTab('stats')">\uD83D\uDCCA \u7EDF\u8BA1</button>
+        </div>
+      </div>
+    </div>
+    <div class="content">`;
+
+  if (state.activeTab === 'plan') {
+    html += renderPlan();
+  } else if (state.activeTab === 'resources') {
+    html += renderResources();
+  } else {
+    html += renderStats();
+  }
+
+  html += '</div>';
+  document.getElementById('app').innerHTML = html;
+}
+
+function renderPlan() {
+  let html = '';
+  WEEKS.forEach((week, wi) => {
+    const wc = week.days.filter(d => state.completed[d.day]).length;
+    const isExp = state.expandedWeek === wi;
+    html += `<div class="week-card ${isExp?'expanded':''}">
+      <button class="week-header" onclick="toggleWeek(${wi})">
+        <div class="week-badge ${wc===7?'done':''}">${wc===7?'\u2713':'W'+week.week}</div>
+        <div class="week-info">
+          <div class="week-name">${week.title}</div>
+          <div class="week-meta">\uD83D\uDEE0 ${week.project} \u00B7 ${wc}/7\u5929</div>
+        </div>
+        <div class="week-mini-progress"><div class="week-mini-fill ${wc===7?'done':''}" style="width:${(wc/7)*100}%"></div></div>
+        <span class="week-arrow">\u203A</span>
+      </button>`;
+
+    if (isExp) {
+      html += '<div class="days-list">';
+      week.days.forEach(day => {
+        const isDone = !!state.completed[day.day];
+        const isSel = state.selectedDay === day.day;
+        html += `<div class="day-item ${isSel?'selected':''}" onclick="selectDay(${day.day})">
+          <button class="day-check ${isDone?'done':''}" onclick="event.stopPropagation();toggleDay(${day.day})">${isDone?'\u2713':''}</button>
+          <div class="day-info">
+            <div class="day-title ${isDone?'done':''}">
+              <span class="day-num">D${String(day.day).padStart(2,'0')}</span>${day.title}
+            </div>
+            <div class="day-tags">
+              ${day.theory?'<span class="tag tag-theory">\u7406\u8BBA</span>':''}
+              <span class="tag tag-practice">\u5B9E\u6218</span>
+              ${day.resources.length?'<span class="tag tag-resource">'+day.resources.length+'\u4E2A\u8D44\u6E90</span>':''}
+              ${state.notes[day.day]?'<span class="tag tag-note">\u6709\u7B14\u8BB0</span>':''}
+            </div>
+          </div>
+          ${isDone&&state.completed[day.day]?'<span class="day-date">'+state.completed[day.day]+'</span>':''}
+        </div>`;
+
+        if (isSel) {
+          html += `<div class="day-detail">`;
+          if (day.theory) {
+            html += `<div class="detail-section">
+              <div class="detail-label theory">\uD83E\uDDEE \u7406\u8BBA</div>
+              <div class="detail-text">${day.theory}</div>
+            </div>`;
+          }
+          html += `<div class="detail-section">
+            <div class="detail-label practice">\uD83D\uDCBB \u5B9E\u6218</div>
+            <div class="detail-text">${day.practice}</div>
+          </div>`;
+          if (day.resources.length) {
+            html += `<div class="detail-section">
+              <div class="detail-label resources">\uD83D\uDCCE \u8D44\u6E90</div>`;
+            day.resources.forEach(r => {
+              html += `<a class="resource-link" href="${r.url}" target="_blank" rel="noopener">${r.name}<span class="arrow">\u2197</span></a>`;
+            });
+            html += '</div>';
+          }
+          html += `<div class="detail-section">
+            <div class="detail-label notes">\uD83D\uDCDD \u5B66\u4E60\u7B14\u8BB0</div>
+            <textarea class="note-area" id="note-${day.day}" placeholder="\u8BB0\u5F55\u4ECA\u5929\u5B66\u5230\u4E86\u4EC0\u4E48...">${state.notes[day.day]||''}</textarea>
+            <button class="note-save-btn" onclick="saveNote(${day.day})">\u4FDD\u5B58\u7B14\u8BB0</button>
+          </div>`;
+          html += '</div>';
+        }
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  return html;
+}
+
+function renderResources() {
+  let html = '<h2 style="font-size:16px;font-weight:700;margin:0 0 16px">\uD83D\uDCDA \u5168\u90E8\u5B66\u4E60\u8D44\u6E90</h2>';
+  RESOURCE_SECTIONS.forEach(sec => {
+    html += `<div class="res-section"><div class="res-section-title">${sec.cat}</div>`;
+    sec.items.forEach((item, i) => {
+      html += `<a class="res-item" href="${item.url}" target="_blank" rel="noopener">
+        <span class="res-item-name">${item.name}</span>
+        <span class="res-item-week">${item.week} \u2197</span>
+      </a>`;
+    });
+    html += '</div>';
+  });
+  return html;
+}
+
+function renderStats() {
+  let html = '<h2 style="font-size:16px;font-weight:700;margin:0 0 16px">\uD83D\uDCCA \u5B66\u4E60\u7EDF\u8BA1</h2>';
+
+  // Weekly bars
+  html += '<div class="stats-card"><div class="stats-card-title">\u6BCF\u5468\u5B8C\u6210\u5EA6</div>';
+  WEEKS.forEach(week => {
+    const wc = week.days.filter(d => state.completed[d.day]).length;
+    html += `<div class="week-bar-row">
+      <span class="week-bar-label">W${week.week}</span>
+      <div class="week-bar-track">
+        <div class="week-bar-fill ${wc===7?'done':''}" style="width:${(wc/7)*100}%"></div>
+        <span class="week-bar-count" style="color:${wc>3?'#fff':'var(--text-muted)'}">${wc}/7</span>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+
+  // Heatmap
+  html += '<div class="stats-card"><div class="stats-card-title">63\u5929\u6253\u5361\u70ED\u529B\u56FE</div><div class="heatmap">';
+  for (let i = 1; i <= 63; i++) {
+    const done = !!state.completed[i];
+    html += `<div class="heatmap-cell ${done?'filled':'empty'}" title="Day ${i}">${i}</div>`;
+  }
+  html += '</div><div class="heatmap-legend">';
+  html += '<div class="heatmap-legend-item"><div class="legend-dot" style="background:var(--bg-surface);opacity:0.5"></div>\u672A\u5B8C\u6210</div>';
+  html += '<div class="heatmap-legend-item"><div class="legend-dot" style="background:var(--accent-green)"></div>\u5DF2\u5B8C\u6210</div>';
+  html += '</div></div>';
+
+  // Milestones
+  html += '<div class="stats-card"><div class="stats-card-title">\uD83C\uDFC6 \u91CC\u7A0B\u7891</div>';
+  MILESTONES.forEach((m, i) => {
+    const done = !!state.completed[m.day];
+    html += `<div class="milestone ${done?'':'pending'}">
+      <div class="milestone-icon ${done?'done':''}">${done?'\u2713':i+1}</div>
+      <div>
+        <div class="milestone-title">${m.label}</div>
+        <div class="milestone-desc">Day ${m.day} \u00B7 ${m.desc}</div>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+
+  return html;
+}
+
+// ═══════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════
+function switchTab(tab) {
+  state.activeTab = tab;
+  state.selectedDay = null;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function toggleWeek(wi) {
+  state.expandedWeek = state.expandedWeek === wi ? null : wi;
+  state.selectedDay = null;
+  render();
+}
+
+function selectDay(day) {
+  state.selectedDay = state.selectedDay === day ? null : day;
+  render();
+}
+
+function toggleDay(day) {
+  if (state.completed[day]) {
+    delete state.completed[day];
+  } else {
+    state.completed[day] = new Date().toISOString().split("T")[0];
+  }
+  saveState();
+  render();
+}
+
+function saveNote(day) {
+  const el = document.getElementById('note-' + day);
+  if (el) {
+    state.notes[day] = el.value;
+    saveState();
+  }
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+loadState();
+render();
+</script>
+</body>
+</html>
